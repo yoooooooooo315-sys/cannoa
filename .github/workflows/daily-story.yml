@@ -42,7 +42,7 @@ jobs:
           git config user.name "cannoa-bot"
           git config user.email "cannoa-bot@users.noreply.github.com"
           git add "${{ steps.render.outputs.file }}"
-          git commit -m "story $(TZ=Asia/Tokyo date +%F)"
+          git commit -m "story $(TZ=Asia/Tokyo date +%F)" || echo "画像に変更なし"
           git push
           echo "url=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/$(git rev-parse HEAD)/${{ steps.render.outputs.file }}" >> "$GITHUB_OUTPUT"
 
