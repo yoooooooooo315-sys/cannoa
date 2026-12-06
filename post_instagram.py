@@ -12,8 +12,14 @@ import requests
 
 
 def post_story(image_url):
-    ig_user = os.environ["IG_USER_ID"]
-    token = os.environ["IG_ACCESS_TOKEN"]
+    ig_user = os.environ.get("IG_USER_ID", "").strip()
+    token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
+    missing = [n for n, v in (("IG_USER_ID", ig_user), ("IG_ACCESS_TOKEN", token)) if not v]
+    if missing:
+        raise RuntimeError(
+            f"GitHub の Secrets が空です: {', '.join(missing)}\n"
+            "Settings → Secrets and variables → Actions の「Repository secrets」に登録してください"
+        )
     base = f"https://graph.facebook.com/{os.environ.get('GRAPH_VERSION', 'v24.0')}"
 
     def call(method, path, **params):
