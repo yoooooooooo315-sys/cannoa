@@ -1,7 +1,7 @@
 """Instagram Graph API でストーリーズに画像を投稿する。
 
 必要な環境変数:
-  IG_USER_ID       Instagram ビジネスアカウントのID（数字）。空ならトークンから自動で探す
+  IG_USER_ID       Instagram ビジネスアカウントのID（数字）。空ならトークンから店名で自動で探す
   IG_ACCESS_TOKEN  instagram_content_publish 権限のあるアクセストークン
   GRAPH_VERSION    任意（既定 v24.0）
 """
@@ -11,22 +11,30 @@ import time
 import requests
 
 
-def find_ig_user(call):
-    """IG_USER_ID が未設定なら、トークンで管理している Facebook ページから Instagram アカウントIDを探す"""
-    pages = call("GET", "me/accounts", fields="name,instagram_business_account").get("data", [])
-    found = [(p["name"], p["instagram_business_account"]["id"]) for p in pages if p.get("instagram_business_account")]
-    if not found:
+def find_ig_user(call, keyword):
+    """トークンで管理している Facebook ページから、keyword を名前に含む Instagram アカウントのIDを探す"""
+    pages = call(
+        "GET", "me/accounts", fields="name,instagram_business_account{id,username}", limit=100
+    ).get("data", [])
+    found = [
+        (p["name"], p["instagram_business_account"].get("username", ""), p["instagram_business_account"]["id"])
+        for p in pages
+        if p.get("instagram_business_account")
+    ]
+    for name, user, ig in found:
+        print(f"候補: ページ「{name}」/ Instagram @{user} → {ig}")
+    hit = [f for f in found if keyword.lower() in (f[0] + " " + f[1]).lower()]
+    if len(hit) != 1:
         raise RuntimeError(
-            "トークンから Instagram アカウントが見つかりません。システムユーザーに "
-            "Facebook ページと Instagram アカウントが割り当てられているか確認してください"
+            f"「{keyword}」に当てはまる Instagram アカウントが {len(hit)} 件です（1件である必要があります）。"
+            "システムユーザーに、そのお店の Facebook ページと Instagram アカウントが割り当てられているか確認してください"
         )
-    for name, ig in found:
-        print(f"Instagram アカウントを検出: ページ「{name}」→ IG_USER_ID={ig}")
-    return found[0][1]
+    print(f"投稿先: @{hit[0][1]}（{hit[0][0]}）")
+    return hit[0][2]
 
 
-def post_story(image_url):
-    ig_user = os.environ.get("IG_USER_ID", "").strip()
+def post_story(image_url, account_keyword, user_id_env="IG_USER_ID"):
+    ig_user = os.environ.get(user_id_env, "").strip()
     token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
     if not token:
         raise RuntimeError(
@@ -43,7 +51,7 @@ def post_story(image_url):
         return r.json()
 
     if not ig_user:
-        ig_user = find_ig_user(call)
+        ig_user = find_ig_user(call, account_keyword)
 
     # 1. 投稿用コンテナを作る（Instagram 側が image_url の画像を取りに来る）
     creation_id = call("POST", f"{ig_user}/media", image_url=image_url, media_type="STORIES")["id"]

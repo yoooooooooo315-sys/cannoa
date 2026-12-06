@@ -30,7 +30,8 @@ def render(out):
 def post(url):
     from post_instagram import post_story
 
-    print(f"投稿しました: media_id={post_story(url)}")
+    media_id = post_story(url, account_keyword="cannoa")
+    print(f"投稿しました: media_id={media_id}")
 
 
 if __name__ == "__main__":
