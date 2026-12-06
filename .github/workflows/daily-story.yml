@@ -1,0 +1,56 @@
+name: 毎朝の空き状況ストーリーズ
+
+on:
+  schedule:
+    - cron: "47 22 * * *" # 毎日 7:47（日本時間）ごろ。GitHub の混雑で数十分遅れることがあります
+  workflow_dispatch: # 手動実行ボタン
+
+permissions:
+  contents: write
+
+jobs:
+  story:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 準備
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+          pip install -q pillow requests
+
+      - name: 空き状況を読んで画像を作る
+        id: render
+        run: |
+          FILE="stories/$(TZ=Asia/Tokyo date +%Y%m%d).jpg"
+          set +e
+          python main.py render "$FILE"
+          code=$?
+          set -e
+          if [ $code -eq 3 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          [ $code -eq 0 ] || exit $code
+          echo "file=$FILE" >> "$GITHUB_OUTPUT"
+
+      - name: 画像を公開URLに置く（このリポジトリにコミット）
+        if: steps.render.outputs.skip != 'true'
+        id: upload
+        run: |
+          git config user.name "cannoa-bot"
+          git config user.email "cannoa-bot@users.noreply.github.com"
+          git add "${{ steps.render.outputs.file }}"
+          git commit -m "story $(TZ=Asia/Tokyo date +%F)"
+          git push
+          echo "url=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/$(git rev-parse HEAD)/${{ steps.render.outputs.file }}" >> "$GITHUB_OUTPUT"
+
+      - name: ストーリーズに投稿
+        if: steps.render.outputs.skip != 'true'
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: |
+          sleep 10
+          python main.py post "${{ steps.upload.outputs.url }}"
