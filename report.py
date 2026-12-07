@@ -10,6 +10,7 @@
 import datetime as dt
 import sys
 from collections import defaultdict
+from pathlib import Path
 
 from common import WD, load_observations, md, now_jst, to_min
 
@@ -144,8 +145,8 @@ def main(out):
     for key, name in STORES:
         L += section(name, results[key])
     text = "\n".join(L)
-    with open(out, "w", encoding="utf-8") as f:
-        f.write(text)
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_text(text, encoding="utf-8")
     print(text)
 
 
