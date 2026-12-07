@@ -33,7 +33,7 @@ def find_ig_user(call, keyword):
     return hit[0][2]
 
 
-def post_story(image_url, account_keyword, user_id_env="IG_USER_ID"):
+def _publish(media_params, account_keyword, user_id_env):
     ig_user = os.environ.get(user_id_env, "").strip()
     token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
     if not token:
@@ -45,7 +45,10 @@ def post_story(image_url, account_keyword, user_id_env="IG_USER_ID"):
 
     def call(method, path, **params):
         params["access_token"] = token
-        r = requests.request(method, f"{base}/{path}", params=params, timeout=60)
+        if method == "POST":
+            r = requests.post(f"{base}/{path}", data=params, timeout=60)
+        else:
+            r = requests.get(f"{base}/{path}", params=params, timeout=60)
         if not r.ok:
             raise RuntimeError(f"Instagram API エラー {r.status_code}: {r.text}")
         return r.json()
@@ -54,7 +57,7 @@ def post_story(image_url, account_keyword, user_id_env="IG_USER_ID"):
         ig_user = find_ig_user(call, account_keyword)
 
     # 1. 投稿用コンテナを作る（Instagram 側が image_url の画像を取りに来る）
-    creation_id = call("POST", f"{ig_user}/media", image_url=image_url, media_type="STORIES")["id"]
+    creation_id = call("POST", f"{ig_user}/media", **media_params)["id"]
 
     # 2. 準備完了を待つ
     for _ in range(30):
@@ -68,5 +71,14 @@ def post_story(image_url, account_keyword, user_id_env="IG_USER_ID"):
         raise RuntimeError("画像の処理がタイムアウトしました")
 
     # 3. 公開
-    media_id = call("POST", f"{ig_user}/media_publish", creation_id=creation_id)["id"]
-    return media_id
+    return call("POST", f"{ig_user}/media_publish", creation_id=creation_id)["id"]
+
+
+def post_story(image_url, account_keyword, user_id_env="IG_USER_ID"):
+    """ストーリーズに投稿"""
+    return _publish({"image_url": image_url, "media_type": "STORIES"}, account_keyword, user_id_env)
+
+
+def post_feed(image_url, caption, account_keyword, user_id_env="IG_USER_ID"):
+    """フィードに投稿（キャプション付き）"""
+    return _publish({"image_url": image_url, "caption": caption}, account_keyword, user_id_env)

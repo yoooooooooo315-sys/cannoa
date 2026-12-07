@@ -1,0 +1,75 @@
+name: 日曜の週次（来週の空きフィード投稿 + 週次レポート）
+
+on:
+  schedule:
+    - cron: "53 10 * * 0" # 毎週日曜 19:53（日本時間）ごろ
+  workflow_dispatch:
+    inputs:
+      post:
+        description: "Instagram のフィードに投稿する"
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: push-to-main
+  cancel-in-progress: false
+
+jobs:
+  weekly:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: 準備
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+          pip install -q pillow requests playwright
+          python -m playwright install --with-deps chromium
+
+      - name: 来週の空き画像を作る（2店舗）
+        id: render
+        run: |
+          D=$(TZ=Asia/Tokyo date +%Y%m%d)
+          python weekly_feed.py render cannoa "stories/weekly/$D-cannoa.jpg"
+          python weekly_feed.py render story "stories/weekly/$D-story.jpg"
+          echo "d=$D" >> "$GITHUB_OUTPUT"
+
+      - name: 週次レポートを作る
+        run: python report.py "reports/$(TZ=Asia/Tokyo date +%Y%m%d).md"
+
+      - name: 保存（このリポジトリにコミット）
+        id: upload
+        run: |
+          git config user.name "cannoa-bot"
+          git config user.email "cannoa-bot@users.noreply.github.com"
+          git add data stories reports
+          git commit -m "週次 $(TZ=Asia/Tokyo date +%F)" || echo "変更なし"
+          git pull --rebase -q origin main
+          git push
+          echo "base=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/$(git rev-parse HEAD)/stories/weekly/${{ steps.render.outputs.d }}" >> "$GITHUB_OUTPUT"
+
+      - name: フィードに投稿（2店舗）
+        if: github.event_name == 'schedule' || inputs.post
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_USER_ID_STORY: ${{ secrets.IG_USER_ID_STORY }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: |
+          sleep 10
+          D="${{ steps.render.outputs.d }}"
+          python weekly_feed.py post cannoa "${{ steps.upload.outputs.base }}-cannoa.jpg" "stories/weekly/$D-cannoa.jpg.caption.txt"
+          python weekly_feed.py post story "${{ steps.upload.outputs.base }}-story.jpg" "stories/weekly/$D-story.jpg.caption.txt"
+
+      - name: レポートを Issue にする（GitHub からメールが届きます）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "週次レポート $(TZ=Asia/Tokyo date +%-m/%-d)" --body-file "reports/$(TZ=Asia/Tokyo date +%Y%m%d).md"

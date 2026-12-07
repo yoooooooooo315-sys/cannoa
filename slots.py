@@ -83,12 +83,23 @@ def fmt(m):
     return f"{m // 60}:{m % 60:02d}"
 
 
-def availability(days=3, today=None):
+def free_units(starts):
+    """{date: [開始可能時刻(分)]} → {date: ["10:00", "10:30", ...]}（空いている30分枠）"""
+    out = {}
+    for d, st in starts.items():
+        units = []
+        for a, b in free_blocks(st):
+            units += [fmt(m) for m in range(a, b, 30)]
+        out[d] = units
+    return out
+
+
+def availability(days=3, today=None, starts=None):
     """今日から days 日分の空き:
     [{"date": date, "blocks": [{"start": "10:00", "end": "13:00", "minutes": 180, "menu": "カットカラースパ"}]}]
     """
     today = today or dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()
-    starts = fetch_start_times()
+    starts = fetch_start_times() if starts is None else starts
     out = []
     for i in range(days):
         d = today + dt.timedelta(days=i)

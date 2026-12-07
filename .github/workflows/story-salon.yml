@@ -1,10 +1,16 @@
-name: STORY 空き枠ストーリーズ（1日2回）
+name: STORY 空き枠ストーリーズ（朝・昼）
 
 on:
   schedule:
-    - cron: "52 22 * * *" # 毎日 7:52（日本時間）ごろ
-    - cron: "52 3 * * *"  # 毎日 12:52（日本時間）ごろ
-  workflow_dispatch: # 手動実行ボタン
+    - cron: "52 22 * * *" # 朝 7:52（日本時間）ごろ: 本日〜明後日の空き枠 + Googleマップ投稿
+    - cron: "52 3 * * *"  # 昼 12:52（日本時間）ごろ: 本日の空きがあれば「本日空きあります」、なければ3日分
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "morning=朝の投稿 / noon=昼の投稿 / auto=時刻で自動"
+        default: auto
+        type: choice
+        options: [auto, morning, noon]
 
 permissions:
   contents: write
@@ -29,37 +35,52 @@ jobs:
           pip install -q pillow requests playwright
           python -m playwright install --with-deps chromium
 
-      - name: 予約ページを読んで画像を作る
+      - name: 予約ページを読んで画像を作る（データも記録）
         id: render
         run: |
+          MODE="${{ inputs.mode || 'auto' }}"
+          if [ "$MODE" = auto ]; then
+            [ "$(TZ=Asia/Tokyo date +%H)" -lt 11 ] && MODE=morning || MODE=noon
+          fi
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
           FILE="stories/story/$(TZ=Asia/Tokyo date +%Y%m%d-%H%M).jpg"
           set +e
-          python story_salon.py render "$FILE"
+          python story_salon.py render "$FILE" "$MODE"
           code=$?
           set -e
-          if [ $code -eq 3 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ $code -eq 3 ]; then exit 0; fi
           [ $code -eq 0 ] || exit $code
           echo "file=$FILE" >> "$GITHUB_OUTPUT"
 
-      - name: 画像と状態を保存（このリポジトリにコミット）
+      - name: 画像とデータを保存（このリポジトリにコミット）
         id: upload
         run: |
           git config user.name "cannoa-bot"
           git config user.email "cannoa-bot@users.noreply.github.com"
-          git add state/story_salon.json
-          [ -n "${{ steps.render.outputs.file }}" ] && git add "${{ steps.render.outputs.file }}"
+          git add data state stories
           git commit -m "STORY $(TZ=Asia/Tokyo date '+%F %H:%M')" || echo "変更なし"
           git pull --rebase -q origin main
           git push
-          if [ -n "${{ steps.render.outputs.file }}" ]; then
-            echo "url=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/$(git rev-parse HEAD)/${{ steps.render.outputs.file }}" >> "$GITHUB_OUTPUT"
+          FILE="${{ steps.render.outputs.file }}"
+          if [ -n "$FILE" ]; then
+            echo "url=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/$(git rev-parse HEAD)/$FILE" >> "$GITHUB_OUTPUT"
           fi
 
       - name: ストーリーズに投稿
-        if: steps.render.outputs.skip != 'true'
+        if: steps.render.outputs.file != ''
         env:
           IG_USER_ID_STORY: ${{ secrets.IG_USER_ID_STORY }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: |
           sleep 10
           python story_salon.py post "${{ steps.upload.outputs.url }}"
+
+      - name: Googleマップ（ビジネスプロフィール）に投稿（朝のみ）
+        if: steps.render.outputs.file != '' && steps.render.outputs.mode == 'morning'
+        continue-on-error: true
+        env:
+          GBP_CLIENT_ID: ${{ secrets.GBP_CLIENT_ID }}
+          GBP_CLIENT_SECRET: ${{ secrets.GBP_CLIENT_SECRET }}
+          GBP_REFRESH_TOKEN: ${{ secrets.GBP_REFRESH_TOKEN }}
+          GBP_LOCATION_STORY: ${{ secrets.GBP_LOCATION_STORY }}
+        run: python gbp.py post story "${{ steps.render.outputs.file }}.txt"

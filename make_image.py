@@ -41,25 +41,27 @@ def center(draw, y, text, f, fill):
     draw.text(((W - w) / 2, y), text, font=f, fill=fill)
 
 
-def render(days, out_path, updated_at=None):
+def render(days, out_path, updated_at=None, title="ご予約の空き状況", labels=("本日", "明日", "明後日")):
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
 
     # ヘッダー
     center(d, 150, "CANNOA.", font("bold", 96), INK)
-    center(d, 270, "ご予約の空き状況", font("bold", 58), INK)
+    center(d, 270, title, font("bold", 58), INK)
     d.line([(W / 2 - 60, 365), (W / 2 + 60, 365)], fill=ACCENT, width=4)
     if updated_at:
         center(d, 385, f"{updated_at} 時点", font("regular", 34), SUB)
 
     # 日ごとのカード
     y = 470
+    if len(days) == 1:
+        y = 720
+        center(d, 600, "当日のご予約もお待ちしています", font("bold", 44), ACCENT)
     margin = 70
     f_date = font("bold", 52)
     f_time = font("bold", 46)
     f_menu = font("regular", 34)
     f_none = font("regular", 40)
-    labels = ["本日", "明日", "明後日"]
     bottom_limit = H - 330
 
     for i, day in enumerate(days):

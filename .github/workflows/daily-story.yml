@@ -1,9 +1,16 @@
-name: 毎朝の空き状況ストーリーズ
+name: CANNOA. 空き状況ストーリーズ（朝・昼）
 
 on:
   schedule:
-    - cron: "47 22 * * *" # 毎日 7:47（日本時間）ごろ。GitHub の混雑で数十分遅れることがあります
-  workflow_dispatch: # 手動実行ボタン
+    - cron: "47 22 * * *" # 朝 7:47（日本時間）ごろ: 本日〜明後日の空き + Googleマップ投稿
+    - cron: "47 3 * * *"  # 昼 12:47（日本時間）ごろ: 本日の空きが残っていれば「本日空きあります」
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "morning=朝の投稿 / noon=昼の投稿 / auto=時刻で自動"
+        default: auto
+        type: choice
+        options: [auto, morning, noon]
 
 permissions:
   contents: write
@@ -27,35 +34,52 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
           pip install -q pillow requests
 
-      - name: 空き状況を読んで画像を作る
+      - name: 空き状況を読んで画像を作る（データも記録）
         id: render
         run: |
-          FILE="stories/$(TZ=Asia/Tokyo date +%Y%m%d).jpg"
+          MODE="${{ inputs.mode || 'auto' }}"
+          if [ "$MODE" = auto ]; then
+            [ "$(TZ=Asia/Tokyo date +%H)" -lt 11 ] && MODE=morning || MODE=noon
+          fi
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          FILE="stories/$(TZ=Asia/Tokyo date +%Y%m%d)-$MODE.jpg"
           set +e
-          python main.py render "$FILE"
+          python main.py render "$FILE" "$MODE"
           code=$?
           set -e
-          if [ $code -eq 3 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ $code -eq 3 ]; then exit 0; fi
           [ $code -eq 0 ] || exit $code
           echo "file=$FILE" >> "$GITHUB_OUTPUT"
 
-      - name: 画像を公開URLに置く（このリポジトリにコミット）
-        if: steps.render.outputs.skip != 'true'
+      - name: 画像とデータを保存（このリポジトリにコミット）
         id: upload
         run: |
           git config user.name "cannoa-bot"
           git config user.email "cannoa-bot@users.noreply.github.com"
-          git add "${{ steps.render.outputs.file }}"
-          git commit -m "story $(TZ=Asia/Tokyo date +%F)" || echo "画像に変更なし"
+          git add data stories
+          git commit -m "CANNOA $(TZ=Asia/Tokyo date '+%F %H:%M')" || echo "変更なし"
           git pull --rebase -q origin main
           git push
-          echo "url=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/$(git rev-parse HEAD)/${{ steps.render.outputs.file }}" >> "$GITHUB_OUTPUT"
+          FILE="${{ steps.render.outputs.file }}"
+          if [ -n "$FILE" ]; then
+            echo "url=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/$(git rev-parse HEAD)/$FILE" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: ストーリーズに投稿
-        if: steps.render.outputs.skip != 'true'
+        if: steps.render.outputs.file != ''
         env:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: |
           sleep 10
           python main.py post "${{ steps.upload.outputs.url }}"
+
+      - name: Googleマップ（ビジネスプロフィール）に投稿（朝のみ）
+        if: steps.render.outputs.file != '' && steps.render.outputs.mode == 'morning'
+        continue-on-error: true
+        env:
+          GBP_CLIENT_ID: ${{ secrets.GBP_CLIENT_ID }}
+          GBP_CLIENT_SECRET: ${{ secrets.GBP_CLIENT_SECRET }}
+          GBP_REFRESH_TOKEN: ${{ secrets.GBP_REFRESH_TOKEN }}
+          GBP_LOCATION_CANNOA: ${{ secrets.GBP_LOCATION_CANNOA }}
+        run: python gbp.py post cannoa "${{ steps.render.outputs.file }}.txt"
