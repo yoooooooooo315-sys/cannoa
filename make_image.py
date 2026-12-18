@@ -41,12 +41,19 @@ def center(draw, y, text, f, fill):
     draw.text(((W - w) / 2, y), text, font=f, fill=fill)
 
 
-def render(days, out_path, updated_at=None, title="ご予約の空き状況", labels=("本日", "明日", "明後日")):
+DEFAULT_FOOTER = ("ご予約はプロフィールのリンクから", "ホットペッパービューティーで「カノア 草加」")
+
+
+def render(days, out_path, updated_at=None, title="ご予約の空き状況", labels=("本日", "明日", "明後日"),
+           brand="CANNOA.", subtitle=None, footer=DEFAULT_FOOTER, accent=None):
+    ACCENT = accent or globals()["ACCENT"]
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
 
     # ヘッダー
-    center(d, 150, "CANNOA.", font("bold", 96), INK)
+    center(d, 150, brand, font("bold", 96), INK)
+    if subtitle:
+        center(d, 90, subtitle, font("regular", 36), SUB)
     center(d, 270, title, font("bold", 58), INK)
     d.line([(W / 2 - 60, 365), (W / 2 + 60, 365)], fill=ACCENT, width=4)
     if updated_at:
@@ -93,8 +100,8 @@ def render(days, out_path, updated_at=None, title="ご予約の空き状況", la
         y += card_h + 36
 
     # フッター
-    center(d, H - 300, "ご予約はプロフィールのリンクから", font("bold", 44), INK)
-    center(d, H - 230, "ホットペッパービューティーで「カノア 草加」", font("regular", 36), SUB)
+    center(d, H - 300, footer[0], font("bold", 44), INK)
+    center(d, H - 230, footer[1], font("regular", 36), SUB)
     center(d, H - 180, "※ 空き状況は随時変わります", font("regular", 30), SUB)
 
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)

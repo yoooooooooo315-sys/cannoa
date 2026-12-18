@@ -40,6 +40,7 @@ jobs:
           D=$(TZ=Asia/Tokyo date +%Y%m%d)
           python weekly_feed.py render cannoa "stories/weekly/$D-cannoa.jpg"
           python weekly_feed.py render story "stories/weekly/$D-story.jpg"
+          python weekly_feed.py render urushi "stories/weekly/$D-urushi.jpg" || echo "漆畑の来週画像は作れませんでした"
           echo "d=$D" >> "$GITHUB_OUTPUT"
 
       - name: 週次レポートを作る
@@ -56,17 +57,21 @@ jobs:
           git push
           echo "base=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/$(git rev-parse HEAD)/stories/weekly/${{ steps.render.outputs.d }}" >> "$GITHUB_OUTPUT"
 
-      - name: フィードに投稿（2店舗）
+      - name: フィードに投稿（2店舗＋漆畑）
         if: github.event_name == 'schedule' || inputs.post
         env:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_USER_ID_STORY: ${{ secrets.IG_USER_ID_STORY }}
+          IG_USER_ID_URUSHI: ${{ secrets.IG_USER_ID_URUSHI }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: |
           sleep 10
           D="${{ steps.render.outputs.d }}"
           python weekly_feed.py post cannoa "${{ steps.upload.outputs.base }}-cannoa.jpg" "stories/weekly/$D-cannoa.jpg.caption.txt"
           python weekly_feed.py post story "${{ steps.upload.outputs.base }}-story.jpg" "stories/weekly/$D-story.jpg.caption.txt"
+          if [ -f "stories/weekly/$D-urushi.jpg" ]; then
+            python weekly_feed.py post urushi "${{ steps.upload.outputs.base }}-urushi.jpg" "stories/weekly/$D-urushi.jpg.caption.txt" || echo "::warning::漆畑のフィード投稿に失敗しました"
+          fi
 
       - name: レポートを Issue にする（GitHub からメールが届きます）
         env:

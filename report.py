@@ -14,7 +14,7 @@ from pathlib import Path
 
 from common import WD, load_observations, md, now_jst, to_min
 
-STORES = [("cannoa", "CANNOA."), ("story", "haircolorsalon STORY")]
+STORES = [("cannoa", "CANNOA."), ("story", "haircolorsalon STORY"), ("urushi", "漆畑 個人（指名）")]
 BANDS = [("朝 〜12時", 0, 12 * 60), ("昼 12〜15時", 12 * 60, 15 * 60), ("夕方 15時〜", 15 * 60, 24 * 60)]
 
 

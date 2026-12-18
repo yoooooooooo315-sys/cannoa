@@ -15,6 +15,7 @@ STORE_ID = "H000436101"
 CUT_MENU_ID = "MN00000003552315"  # お手入れ簡単似合わせカット（50分）
 CUT_SPAN = 60  # カレンダー上でカットが占める時間（分）
 BASE = "https://beauty.hotpepper.jp/CSP/bt/reserve"
+URUSHI_STYLIST_ID = "T000529163"  # スタイリスト 漆畑 洋一
 UA = "Mozilla/5.0 (CANNOA availability checker)"
 
 # 空き時間の長さ（分）→ 案内するメニュー（長い順）
@@ -37,20 +38,27 @@ def _opener():
     return op
 
 
-def fetch_start_times(weeks_pages=1):
-    """{date: [開始可能時刻(分)...]} を返す。1ページ=2週間分。"""
+def fetch_start_times(weeks_pages=1, stylist_id=None):
+    """{date: [開始可能時刻(分)...]} を返す。1ページ=2週間分。
+    stylist_id を渡すと、そのスタイリストを指名したときの空きになる（例: 漆畑 = URUSHI_STYLIST_ID）。"""
     op = _opener()
 
     def get(url):
         with op.open(url, timeout=30) as r:
             return r.read().decode("utf-8", errors="ignore")
 
-    get(f"{BASE}/?storeId={STORE_ID}")  # セッション開始
+    if stylist_id:
+        get(f"{BASE}/?storeId={STORE_ID}&stylistId={stylist_id}")  # 指名ありでセッション開始
+    else:
+        get(f"{BASE}/?storeId={STORE_ID}")  # セッション開始
     time.sleep(2)
     pages = [get(f"{BASE}/afterCoupon?storeId={STORE_ID}&menuId={CUT_MENU_ID}&addMenu=0&rootCd=10")]
     for w in range(1, weeks_pages):
         time.sleep(2)
-        pages.append(get(f"{BASE}/salonSchedule?storeId={STORE_ID}&week={w}"))
+        if stylist_id:
+            pages.append(get(f"{BASE}/schedule?storeId={STORE_ID}&stylistId={stylist_id}&week={w}"))
+        else:
+            pages.append(get(f"{BASE}/salonSchedule?storeId={STORE_ID}&week={w}"))
 
     starts = defaultdict(set)
     for html in pages:
@@ -94,12 +102,12 @@ def free_units(starts):
     return out
 
 
-def availability(days=3, today=None, starts=None):
+def availability(days=3, today=None, starts=None, stylist_id=None):
     """今日から days 日分の空き:
     [{"date": date, "blocks": [{"start": "10:00", "end": "13:00", "minutes": 180, "menu": "カットカラースパ"}]}]
     """
     today = today or dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()
-    starts = fetch_start_times() if starts is None else starts
+    starts = fetch_start_times(stylist_id=stylist_id) if starts is None else starts
     out = []
     for i in range(days):
         d = today + dt.timedelta(days=i)

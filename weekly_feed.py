@@ -1,7 +1,7 @@
 """日曜の夜に「来週の空き状況」をフィードに投稿する（2店舗）。
 
-  python weekly_feed.py render cannoa|story <画像パス>    画像とキャプション（<画像パス>.caption.txt）を作る
-  python weekly_feed.py post   cannoa|story <画像の公開URL> <キャプションファイル>
+  python weekly_feed.py render cannoa|story|urushi <画像パス>    画像とキャプション（<画像パス>.caption.txt）を作る
+  python weekly_feed.py post   cannoa|story|urushi <画像の公開URL> <キャプションファイル>
 """
 import datetime as dt
 import sys
@@ -33,6 +33,15 @@ STORES = {
         "tags": "#越谷 #越谷美容室 #越谷ヘアカラー #ヘアカラー専門店 #白髪染め #ヘアカラー #STORY",
         "note": "1枠30分。ご予約はプロフィールのリンクから",
     },
+    "urushi": {
+        "name": "漆畑 洋一（CANNOA. 草加）",
+        "keyword": "urushi_info",
+        "user_id_env": "IG_USER_ID_URUSHI",
+        "bg": (246, 241, 234), "card": (255, 255, 255), "ink": (59, 47, 42),
+        "sub": (140, 124, 112), "accent": (194, 166, 121),
+        "tags": "#草加美容室 #草加 #草加駅 #美容師 #白髪ぼかし #大人女性 #カノア #CANNOA",
+        "note": "ご予約はプロフィールのLINEから",
+    },
 }
 
 
@@ -44,12 +53,13 @@ def next_week(today):
 def collect(store, today):
     """来週7日分 → [(date, ["10:00〜13:00", ...] or None(定休日))]"""
     week = next_week(today)
-    if store == "cannoa":
-        from slots import fetch_start_times, free_blocks, fmt, free_units
+    if store in ("cannoa", "urushi"):
+        from slots import URUSHI_STYLIST_ID, fetch_start_times, free_blocks, fmt, free_units
 
-        starts = fetch_start_times()  # 本日から2週間分
+        # 本日から2週間分（urushi は漆畑指名の空き）
+        starts = fetch_start_times(stylist_id=URUSHI_STYLIST_ID if store == "urushi" else None)
         units = free_units(starts)
-        log_observation("cannoa", {today + dt.timedelta(days=i): units.get(today + dt.timedelta(days=i), [])
+        log_observation(store, {today + dt.timedelta(days=i): units.get(today + dt.timedelta(days=i), [])
                                    for i in range(14)}, "weekly")
         rows = [(d, [f"{fmt(a)}〜{fmt(b)}" for a, b in free_blocks(starts.get(d, []))]) for d in week]
     else:

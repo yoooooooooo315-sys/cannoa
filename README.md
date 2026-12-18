@@ -129,3 +129,18 @@ Actions タブ →「毎朝の空き状況ストーリーズ」→「Run workflo
 6. **お店のIDを調べる**
    - Actions の「（設定用）Googleビジネスプロフィールのお店IDを調べる」を実行します。
    - 表示された `accounts/…/locations/…` を、Secrets の `GBP_LOCATION_CANNOA`、`GBP_LOCATION_STORY` に登録します。
+
+---
+
+# 漆畑 個人（@cannoa_urushi_info）
+
+- `urushi.py` が、ホットペッパーの CANNOA. 予約カレンダーを**スタイリスト「漆畑 洋一」指名**の状態で読み取ります（`slots.py` の `URUSHI_STYLIST_ID`）。
+- **毎日 7:57 と 12:57（日本時間）ごろ**、漆畑の本日〜明後日の空き（昼は本日の空きがあるときだけ）を @cannoa_urushi_info のストーリーズに投稿します（`.github/workflows/urushi-story.yml`）。ご予約は LINE へ誘導する文言です。
+- **毎週日曜 19:53 ごろ**、店舗と一緒に漆畑の「来週の空き状況」をフィードに投稿します（`weekly.yml`）。失敗しても店舗の投稿は止まりません。
+- 空き状況は `data/urushi/` に記録し、週次レポートにも載ります。
+
+## 初回の設定
+1. @cannoa_urushi_info を **Facebook ページとつなげます**（Instagram API はページ経由でアカウントを探すため）。
+2. Meta ビジネス設定で、システムユーザー **cannoa-bot** に、そのFacebookページと @cannoa_urushi_info を割り当て、「コンテンツ」の権限を付けます。トークンは今の `IG_ACCESS_TOKEN` をそのまま使います（作り直しは不要のはずですが、うまくいかなければトークンを再生成して Secret を更新）。
+3. 任意: Secret `IG_USER_ID_URUSHI` に `17841441028042344` を登録すると、投稿先を決め打ちにできます。
+4. Actions →「漆畑 個人の空き状況ストーリーズ（朝・昼）」→「Run workflow」で試します。
