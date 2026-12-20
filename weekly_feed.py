@@ -17,7 +17,7 @@ W, H = 1080, 1350
 STORES = {
     "cannoa": {
         "name": "CANNOA.",
-        "keyword": "cannoa",
+        "keyword": "cannoa.hair_salon",
         "user_id_env": "IG_USER_ID",
         "bg": (246, 241, 234), "card": (255, 255, 255), "ink": (59, 47, 42),
         "sub": (140, 124, 112), "accent": (176, 138, 110),
