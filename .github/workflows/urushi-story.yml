@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "morning=朝の投稿 / noon=昼の投稿 / auto=時刻で自動"
+        description: "morning=朝の投稿 / noon=昼の投稿 / auto=時刻で自動 / data=投稿せず空き状況データだけ更新"
         default: auto
         type: choice
-        options: [auto, morning, noon]
+        options: [auto, morning, noon, data]
 
 permissions:
   contents: write
@@ -43,6 +43,7 @@ jobs:
           fi
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
           FILE="stories/urushi/$(TZ=Asia/Tokyo date +%Y%m%d)-$MODE.jpg"
+          if [ "$MODE" = data ]; then python urushi.py data; exit 0; fi
           set +e
           python urushi.py render "$FILE" "$MODE"
           code=$?

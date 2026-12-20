@@ -38,9 +38,10 @@ def _opener():
     return op
 
 
-def fetch_start_times(weeks_pages=1, stylist_id=None):
+def fetch_start_times(weeks_pages=1, stylist_id=None, weeks=None):
     """{date: [開始可能時刻(分)...]} を返す。1ページ=2週間分。
-    stylist_id を渡すと、そのスタイリストを指名したときの空きになる（例: 漆畑 = URUSHI_STYLIST_ID）。"""
+    stylist_id を渡すと、そのスタイリストを指名したときの空きになる（例: 漆畑 = URUSHI_STYLIST_ID）。
+    weeks を渡すと、その週番号（week=1 は1週間後から2週間分）のページも読む。例: [2, 4, 6, 8] で約10週間分。"""
     op = _opener()
 
     def get(url):
@@ -53,7 +54,7 @@ def fetch_start_times(weeks_pages=1, stylist_id=None):
         get(f"{BASE}/?storeId={STORE_ID}")  # セッション開始
     time.sleep(2)
     pages = [get(f"{BASE}/afterCoupon?storeId={STORE_ID}&menuId={CUT_MENU_ID}&addMenu=0&rootCd=10")]
-    for w in range(1, weeks_pages):
+    for w in (weeks if weeks is not None else range(1, weeks_pages)):
         time.sleep(2)
         if stylist_id:
             pages.append(get(f"{BASE}/schedule?storeId={STORE_ID}&stylistId={stylist_id}&week={w}"))
