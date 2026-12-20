@@ -1,0 +1,40 @@
+name: POS用ブロックアラート用の空き状況データ（漆畑指名・約10週間）
+
+# Google Apps Script「POS用ブロックアラート」が 9時台・14時台に data/pos/latest.json を読み、
+# Googleカレンダー「POS用」の予定の時間に予約が取れる枠があればメールします。
+# インスタ投稿とは別のワークフローです（投稿はしません）。
+
+on:
+  schedule:
+    - cron: "17 23 * * *" # 朝 8:17（日本時間）ごろ
+    - cron: "17 4 * * *"  # 昼 13:17（日本時間）ごろ
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: push-to-main
+  cancel-in-progress: false
+
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: 漆畑指名の空き状況を約10週間分読む
+        run: python pos_data.py
+
+      - name: データを保存（このリポジトリにコミット）
+        run: |
+          git config user.name "cannoa-bot"
+          git config user.email "cannoa-bot@users.noreply.github.com"
+          git add data/pos
+          git commit -m "POS用データ $(TZ=Asia/Tokyo date '+%F %H:%M')" || echo "変更なし"
+          git pull --rebase -q origin main
+          git push
