@@ -63,7 +63,7 @@ def render(out, mode="auto"):
 def post(url):
     from post_instagram import post_story
 
-    media_id = post_story(url, account_keyword="cannoa")
+    media_id = post_story(url, account_keyword="cannoa.hair_salon")
     print(f"投稿しました: media_id={media_id}")
 
 
