@@ -11,6 +11,8 @@ import time
 import urllib.request
 from collections import defaultdict
 
+from common import holiday_name
+
 STORE_ID = "H000436101"
 CUT_MENU_ID = "MN00000003552315"  # お手入れ簡単似合わせカット（50分）
 CUT_SPAN = 60  # カレンダー上でカットが占める時間（分）
@@ -113,11 +115,12 @@ def availability(days=3, today=None, starts=None, stylist_id=None):
     for i in range(days):
         d = today + dt.timedelta(days=i)
         blocks = []
-        for a, b in free_blocks(starts.get(d, [])):
+        holiday = holiday_name(d)
+        for a, b in ([] if holiday else free_blocks(starts.get(d, []))):
             menu = best_menu(b - a)
             if menu:
                 blocks.append({"start": fmt(a), "end": fmt(b), "minutes": b - a, "menu": menu})
-        out.append({"date": d, "blocks": blocks})
+        out.append({"date": d, "blocks": blocks, "holiday": holiday})
     return out
 
 

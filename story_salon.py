@@ -17,7 +17,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from common import WD, log_observation, md, mode_from_clock, now_jst, ranges, write_summary
+from common import WD, holiday_name, log_observation, md, mode_from_clock, now_jst, ranges, should_post, write_summary
 from make_image import center, font
 
 BOOKING_URL = "https://rwg.kanzashi.com/l/4SV8a09pFD/hair?merchant_id=hair-35337"
@@ -140,7 +140,8 @@ def render_image(days, new_keys, out_path, updated_at, title=None, labels=("本�
 
         cy = y + 120
         if not times:
-            d.text((margin + 60, cy + 10), "満席となりました", font=f_none, fill=SUB)
+            hol = holiday_name(date)
+            d.text((margin + 60, cy + 10), hol or "満席となりました", font=f_none, fill=THEME if hol else SUB)
         for k, t in enumerate(times):
             r, c = divmod(k, cols)
             x = grid_x0 + c * (chip_w + gap)
@@ -169,7 +170,7 @@ def render_image(days, new_keys, out_path, updated_at, title=None, labels=("本�
 def summary_text(days, title):
     lines = [f"【{SALON_NAME} {title}】"]
     for d, times in days:
-        lines.append(f"{md(d)} " + (" / ".join(ranges(times)) if times else "満席"))
+        lines.append(f"{md(d)} " + (holiday_name(d) or (" / ".join(ranges(times)) if times else "満席")))
     lines += ["", "1枠30分。ご予約はWEBから。空き状況は随時変わります。"]
     return "\n".join(lines)
 
@@ -181,6 +182,7 @@ def render(out, mode="auto"):
     log_observation(STORE, free, mode)
 
     days = [(now.date() + dt.timedelta(days=i), free.get(now.date() + dt.timedelta(days=i), [])) for i in range(DAYS)]
+    days = [(d, [] if holiday_name(d) else times) for d, times in days]  # お店のお休みは空きを出さない
     current = {f"{d.isoformat()} {t}" for d, times in days for t in times}
     prev = load_prev()
     new = (current - prev) if prev is not None else set()
@@ -195,8 +197,8 @@ def render(out, mode="auto"):
         render_image(days[:1], new, out, stamp, title="本日 空きがあります！", labels=("本日",))
         write_summary(out, summary_text(days[:1], "本日の空き枠"))
     else:
-        if not current:
-            print("3日間とも満席のため、今回は投稿しません")
+        if not should_post([d for d, _ in days], bool(current)):
+            print("3日間とも満席（またはお休み）のため、今回は投稿しません")
             sys.exit(3)
         render_image(days, new, out, stamp)
         write_summary(out, summary_text(days, "本日〜明後日の空き枠"))

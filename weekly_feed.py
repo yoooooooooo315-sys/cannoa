@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from common import log_observation, md, now_jst, ranges
+from common import holiday_name, log_observation, md, now_jst, ranges
 from make_image import font
 
 W, H = 1080, 1350
@@ -68,6 +68,8 @@ def collect(store, today):
         free, closed = fetch_free_slots(weeks=2)
         log_observation("story", free, "weekly")
         rows = [(d, None if d in closed else ranges(free.get(d, []))) for d in week]
+    # お店のお休みは空きを出さず、お休みの名前を出す
+    rows = [(d, holiday_name(d) or rs) for d, rs in rows]
     return week, rows
 
 
@@ -90,7 +92,9 @@ def draw(store, week, rows, out):
         wd_color = (200, 80, 80) if date.weekday() == 6 else ((70, 110, 190) if date.weekday() == 5 else c["ink"])
         d.text((margin + 36, y + 32), md(date), font=f_day, fill=wd_color)
         x0, maxw = margin + 290, W - margin - 36 - (margin + 290)
-        if rs is None:
+        if isinstance(rs, str):
+            d.text((x0, y + 36), rs, font=f_txt, fill=c["accent"])
+        elif rs is None:
             d.text((x0, y + 36), "定休日", font=f_none, fill=c["sub"])
         elif not rs:
             d.text((x0, y + 36), "満席", font=f_none, fill=c["sub"])
@@ -123,7 +127,7 @@ def caption(store, week, rows):
     c = STORES[store]
     lines = [f"【来週の空き状況】{md(week[0])}〜{md(week[-1])}", ""]
     for date, rs in rows:
-        lines.append(f"{md(date)} " + ("定休日" if rs is None else (" / ".join(rs) if rs else "満席")))
+        lines.append(f"{md(date)} " + (rs if isinstance(rs, str) else "定休日" if rs is None else (" / ".join(rs) if rs else "満席")))
     lines += ["", f"▼{c['note']}", "空き状況は随時変わります。お早めにどうぞ。", "", c["tags"]]
     return "\n".join(lines)
 

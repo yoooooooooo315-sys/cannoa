@@ -8,6 +8,28 @@ WD = "月火水木金土日"
 ROOT = Path(__file__).parent
 
 
+# ---------- お店のお休み（全店舗共通） ----------
+# (最初の日, 最後の日, 表示する言葉)。お休みが増えたらここに1行足すだけでOK
+HOLIDAYS = [
+    ("2026-12-31", "2027-01-04", "年末年始のお休み"),
+]
+
+
+def holiday_name(d):
+    """その日がお店のお休みなら表示名を返す（なければ None）"""
+    for a, b, name in HOLIDAYS:
+        if dt.date.fromisoformat(a) <= d <= dt.date.fromisoformat(b):
+            return name
+    return None
+
+
+def should_post(dates, has_free):
+    """朝の投稿をするか: 空きがある、または今日は営業日で、この先にお休みがある（お休みのお知らせ）"""
+    if has_free:
+        return True
+    return holiday_name(dates[0]) is None and any(holiday_name(d) for d in dates)
+
+
 def now_jst():
     return dt.datetime.now(JST)
 

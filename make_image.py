@@ -88,7 +88,8 @@ def render(days, out_path, updated_at=None, title="ご予約の空き状況", la
 
         ry = y + 120
         if not blocks:
-            d.text((margin + 60, ry + 10), "満席となりました", font=f_none, fill=SUB)
+            d.text((margin + 60, ry + 10), day.get("holiday") or "満席となりました", font=f_none,
+                   fill=ACCENT if day.get("holiday") else SUB)
         for b in blocks:
             d.text((margin + 60, ry + 8), f"{b['start']}〜{b['end']}", font=f_time, fill=INK)
             chip = f"{b['menu']}までOK"
