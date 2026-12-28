@@ -37,7 +37,7 @@ def access_token():
     return r.json()["access_token"]
 
 
-def post(store, text_file):
+def post(store, text_file, image_url=None):
     if not configured(store):
         print(f"Googleビジネスプロフィールの設定が未登録のため、{store} の投稿はスキップします")
         return
@@ -49,6 +49,8 @@ def post(store, text_file):
         "summary": text,
         "callToAction": {"actionType": "BOOK", "url": STORES[store]["url"]},
     }
+    if image_url:
+        body["media"] = [{"mediaFormat": "PHOTO", "sourceUrl": image_url}]
     r = requests.post(
         f"https://mybusiness.googleapis.com/v4/{location}/localPosts",
         json=body, headers={"Authorization": f"Bearer {access_token()}"}, timeout=60,

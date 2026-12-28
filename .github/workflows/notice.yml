@@ -1,0 +1,72 @@
+name: お知らせ投稿（年末年始休業など・手動）
+
+on:
+  workflow_dispatch:
+    inputs:
+      feed:
+        description: "インスタのフィードに投稿する（CANNOA.・STORY・漆畑）"
+        type: boolean
+        default: true
+      google:
+        description: "Googleビジネスプロフィールに投稿する（CANNOA.・STORY）"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: push-to-main
+  cancel-in-progress: false
+
+jobs:
+  notice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: 準備
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources  # Microsoftのapt置き場が時々403になるので外す
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+          pip install -q pillow requests
+      - name: お知らせ画像を作る
+        run: python notice.py render "stories/notice/$(TZ=Asia/Tokyo date +%Y%m%d-%H%M)"
+      - name: 保存（このリポジトリにコミット）
+        id: upload
+        run: |
+          git config user.name "cannoa-bot"
+          git config user.email "cannoa-bot@users.noreply.github.com"
+          DIR=$(ls -d stories/notice/*/ | sort | tail -1)
+          git add stories/notice
+          git commit -m "お知らせ $(TZ=Asia/Tokyo date '+%F %H:%M')"
+          git pull --rebase -q origin main
+          git push
+          echo "dir=${DIR%/}" >> "$GITHUB_OUTPUT"
+          echo "base=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/$(git rev-parse HEAD)/${DIR%/}" >> "$GITHUB_OUTPUT"
+      - name: フィードに投稿（CANNOA.・STORY・漆畑）
+        if: inputs.feed
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_USER_ID_STORY: ${{ secrets.IG_USER_ID_STORY }}
+          IG_USER_ID_URUSHI: ${{ secrets.IG_USER_ID_URUSHI }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: |
+          sleep 10
+          for s in cannoa story urushi; do
+            python notice.py post-feed $s "${{ steps.upload.outputs.base }}/$s.jpg" "${{ steps.upload.outputs.dir }}/$s.jpg.caption.txt" || echo "::error::$s のフィード投稿に失敗"
+          done
+      - name: Googleビジネスプロフィールに投稿（CANNOA.・STORY）
+        if: inputs.google
+        env:
+          GBP_CLIENT_ID: ${{ secrets.GBP_CLIENT_ID }}
+          GBP_CLIENT_SECRET: ${{ secrets.GBP_CLIENT_SECRET }}
+          GBP_REFRESH_TOKEN: ${{ secrets.GBP_REFRESH_TOKEN }}
+          GBP_LOCATION_CANNOA: ${{ secrets.GBP_LOCATION_CANNOA }}
+          GBP_LOCATION_STORY: ${{ secrets.GBP_LOCATION_STORY }}
+        run: |
+          for s in cannoa story; do
+            python notice.py post-gbp $s "${{ steps.upload.outputs.dir }}/$s.jpg.gbp.txt" "${{ steps.upload.outputs.base }}/$s.jpg" || echo "::error::$s のGoogle投稿に失敗"
+          done
