@@ -19,8 +19,7 @@ LINES = [
     "誠に勝手ながら、上記の期間は",
     "お休みをいただきます。",
     "",
-    "1/5（火）以降は通常どおり営業いたします",
-    "（定休日を除く）",
+    "1/5（火）から通常どおり営業いたします",
     "",
     "本年も大変お世話になりました。",
     "来年もどうぞよろしくお願いいたします。",
@@ -71,7 +70,7 @@ def draw(store, out):
     y = 590
     for ln in LINES:
         if ln:
-            center(y, ln, font("regular", 36), c["ink"] if not ln.startswith("（") else c["muted"])
+            center(y, ln, font("regular", 36), c["ink"] if not False else c["muted"])
         y += 58 if ln else 30
     center(H - 120, c["booking"], font("bold", 34), c["ink"])
     Path(out).parent.mkdir(parents=True, exist_ok=True)
@@ -83,7 +82,7 @@ def caption(store):
     return "\n".join([
         f"【{TITLE}】", "",
         f"{PERIOD}は、お休みをいただきます🙇",
-        "1/5（火）以降は通常どおり営業いたします（定休日を除く）。", "",
+        "1/5（火）から通常どおり営業いたします。", "",
         "本年も大変お世話になりました✨",
         "来年もどうぞよろしくお願いいたします🎍", "",
         f"▼{c['booking']}", "", c["tags"],
@@ -94,7 +93,7 @@ def gbp_text(store):
     return "\n".join([
         f"【{TITLE}】",
         f"{PERIOD}は、お休みをいただきます。",
-        "1/5（火）以降は通常どおり営業いたします（定休日を除く）。",
+        "1/5（火）から通常どおり営業いたします。",
         "",
         "本年も大変お世話になりました。来年もどうぞよろしくお願いいたします。",
     ])
